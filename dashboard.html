@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Гроссбух SMM — сводка</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F6F3EC;
+    --surface: #FFFFFF;
+    --surface-2: #EFEAE0;
+    --ink: #201C15;
+    --ink-muted: #756D5C;
+    --ink-faint: #A69C87;
+    --line: #E2DACB;
+    --accent: #A9702B;
+    --pos: #3E7D5A;
+    --pos-bg: #E4EFE6;
+    --neg: #B25330;
+    --neg-bg: #F5E6DE;
+    --pizzahat: #B25330;
+    --chuanyu: #3E6B7D;
+    --shadow: 0 1px 2px rgba(32,28,21,0.06), 0 8px 24px -10px rgba(32,28,21,0.18);
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17140F;
+      --surface: #201C16;
+      --surface-2: #29241C;
+      --ink: #F2ECE0;
+      --ink-muted: #B0A691;
+      --ink-faint: #756C5A;
+      --line: #362F23;
+      --accent: #D9A24B;
+      --pos: #6FBE93;
+      --pos-bg: #223227;
+      --neg: #E2825C;
+      --neg-bg: #392620;
+      --pizzahat: #E2825C;
+      --chuanyu: #7FB4C9;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 10px 30px -10px rgba(0,0,0,0.5);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--ink);
+    font-family: "Public Sans", -apple-system, "Segoe UI", sans-serif;
+    font-size: 16px;
+  }
+  .wrap { padding: 18px 14px 40px; max-width: 520px; margin: 0 auto; }
+  .num { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  h1 { font-family: "Fraunces", Georgia, serif; font-size: 22px; font-weight: 600; margin: 0 0 2px; letter-spacing: -0.01em; }
+  .gen { color: var(--ink-faint); font-size: 12px; margin-bottom: 18px; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: var(--shadow); padding: 18px 18px 16px; margin-bottom: 14px;
+  }
+  .card h2 { font-family: "Fraunces", Georgia, serif; font-size: 18px; font-weight: 600; margin: 0; }
+  .stripe { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 8px; vertical-align: middle; }
+  .cycle { color: var(--ink-faint); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; margin: 4px 0 14px; }
+
+  .row { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .row:last-of-type { border-bottom: none; }
+  .row .label { color: var(--ink-muted); font-size: 13.5px; }
+  .row .val { font-size: 15px; }
+  .row.total { border-top: 1px solid var(--line); border-bottom: none; margin-top: 6px; padding-top: 11px; }
+  .row.total .label { color: var(--ink); font-weight: 600; font-size: 14.5px; }
+  .row.total .val { font-size: 20px; font-weight: 600; }
+  .pos { color: var(--pos); }
+  .neg { color: var(--neg); }
+
+  .salaries { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .stitle { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-faint); font-weight: 600; margin-bottom: 8px; }
+  .semp { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 13.5px; }
+  .semp small { color: var(--ink-muted); }
+  .pill { font-size: 11px; padding: 2px 9px; border-radius: 100px; font-weight: 600; }
+  .pill.paid { background: var(--pos-bg); color: var(--pos); }
+  .pill.part { background: var(--surface-2); color: var(--ink-muted); }
+  .pill.due { background: var(--neg-bg); color: var(--neg); }
+
+  h3 { font-family: "Fraunces", Georgia, serif; font-size: 16px; font-weight: 600; margin: 22px 0 10px; }
+  .tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 14px; box-shadow: var(--shadow); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 460px; }
+  th, td { text-align: right; padding: 9px 11px; white-space: nowrap; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  thead th { color: var(--ink-faint); font-weight: 600; font-size: 10.5px; text-transform: uppercase;
+    letter-spacing: .04em; border-bottom: 1px solid var(--line); }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--line); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+
+  .empty { color: var(--ink-faint); font-size: 14px; text-align: center; padding: 40px 20px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap" id="root">
+  <div class="empty">Загружаю сводку…</div>
+</div>
+
+<script>
+(function () {
+  var tg = window.Telegram ? window.Telegram.WebApp : null;
+  if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+
+  var root = document.getElementById("root");
+
+  function money(n) {
+    var s = Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return (n < 0 ? "−" : "") + s + " ₽";
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  function decodePayload() {
+    // Telegram appends its own params (tgWebAppData=…) to the fragment when it
+    // launches a Mini App, so read the query string first and only accept a
+    // fragment that explicitly carries our own data= key.
+    var raw = new URLSearchParams(location.search).get("data") || "";
+    if (!raw) {
+      var m = /(?:^|[#&])data=([^&]+)/.exec(location.hash);
+      if (m) raw = m[1];
+    }
+    if (!raw) return null;
+    var b64 = decodeURIComponent(raw).replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    var bin = atob(b64);
+    var bytes = Uint8Array.from(bin, function (c) { return c.charCodeAt(0); });
+    return JSON.parse(new TextDecoder("utf-8").decode(bytes));
+  }
+
+  function projectCard(p) {
+    var salaryRows = (p.emp || []).map(function (e) {
+      var cls = e.p >= e.a ? "paid" : (e.p > 0 ? "part" : "due");
+      var txt = e.p >= e.a ? "оплачено" : (e.p > 0 ? "частично" : "не оплачено");
+      return '<div class="semp"><span>' + esc(e.n) +
+        ' <small>· ' + money(e.a) + '</small></span><span class="pill ' + cls + '">' + txt + "</span></div>";
+    }).join("");
+
+    return '<div class="card">' +
+      '<h2><span class="stripe" style="background:' + p.color + '"></span>' + esc(p.k) + "</h2>" +
+      '<div class="cycle">Текущий период · ' + esc(p.perLabel) + " · " + esc(p.cy) + "</div>" +
+      '<div class="row"><span class="label">Доход</span><span class="val num">' + money(p.inc) + "</span></div>" +
+      '<div class="row"><span class="label">Налог 7%</span><span class="val num neg">' + (p.tax ? money(-p.tax) : "—") + "</span></div>" +
+      '<div class="row"><span class="label">Чисто после налога</span><span class="val num">' + money(p.net) + "</span></div>" +
+      '<div class="row"><span class="label">' + esc(p.expL) + '</span><span class="val num neg">' + (p.exp ? money(-p.exp) : "—") + "</span></div>" +
+      '<div class="row"><span class="label">Зарплаты выплачено</span><span class="val num neg">' + (p.sal ? money(-p.sal) : "—") + "</span></div>" +
+      '<div class="row total"><span class="label">Твоя прибыль</span><span class="val num ' + (p.prof >= 0 ? "pos" : "neg") + '">' + money(p.prof) + "</span></div>" +
+      '<div class="salaries"><div class="stitle">Зарплатный фонд</div>' + salaryRows + "</div>" +
+      "</div>";
+  }
+
+  function historyTable(rows) {
+    if (!rows || !rows.length) return "";
+    var body = rows.map(function (r) {
+      return "<tr>" +
+        '<td class="num">' + esc(r.perLabel) + "</td>" +
+        '<td><span class="dot" style="background:' + r.color + '"></span>' + esc(r.k) + "</td>" +
+        '<td class="num">' + money(r.inc) + "</td>" +
+        '<td class="num neg">' + (r.tax ? money(-r.tax) : "—") + "</td>" +
+        '<td class="num neg">' + (r.sal ? money(-r.sal) : "—") + "</td>" +
+        '<td class="num neg">' + (r.exp ? money(-r.exp) : "—") + "</td>" +
+        '<td class="num ' + (r.prof >= 0 ? "pos" : "neg") + '">' + money(r.prof) + "</td>" +
+        "</tr>";
+    }).join("");
+    return "<h3>По месяцам</h3><div class=\"tablewrap\"><table>" +
+      "<thead><tr><th>Период</th><th>Проект</th><th>Доход</th><th>Налог</th><th>ЗП</th><th>Расходы</th><th>Прибыль</th></tr></thead>" +
+      "<tbody>" + body + "</tbody></table></div>";
+  }
+
+  try {
+    var d = decodePayload();
+    if (!d) {
+      root.innerHTML = '<div class="empty">Открой сводку кнопкой меню «Гроссбух» в боте —<br>там ссылка со свежими цифрами.</div>';
+      return;
+    }
+    root.innerHTML =
+      "<h1>Гроссбух SMM</h1>" +
+      '<div class="gen">Данные на ' + esc(d.gen) + "</div>" +
+      (d.p || []).map(projectCard).join("") +
+      historyTable(d.h);
+  } catch (e) {
+    root.innerHTML = '<div class="empty">Не получилось прочитать сводку.<br>' + esc(e.message) + "</div>";
+  }
+})();
+</script>
+</body>
+</html>
