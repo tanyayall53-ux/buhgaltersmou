@@ -103,7 +103,7 @@
   </div>
 
   <div class="status" id="status"></div>
-  <button type="button" class="fallback-btn hidden" id="fallback-submit">Записать</button>
+  <button type="button" class="fallback-btn" id="submit-btn">Записать</button>
 </div>
 
 <script>
@@ -179,20 +179,15 @@
 
   function setStatus(msg) { document.getElementById("status").textContent = msg || ""; }
 
-  function alertUser(msg) {
-    if (tg && tg.showAlert) { tg.showAlert(msg); } else { window.alert(msg); }
-    setStatus(msg);
-  }
-
   function collect() {
     var amountRaw = document.getElementById("amount").value;
     var amount = Number(amountRaw);
     if (!amountRaw || !amount || amount <= 0) {
-      alertUser("Укажи сумму больше нуля.");
+      setStatus("Укажи сумму больше нуля.");
       return null;
     }
     var period = document.getElementById("period").value;
-    if (!period) { alertUser("Укажи период."); return null; }
+    if (!period) { setStatus("Укажи период."); return null; }
     var payload = {
       type: state.type,
       project: state.project,
@@ -206,35 +201,29 @@
   }
 
   function submit() {
-    var payload = collect();
-    if (!payload) return;
-    if (tg && tg.sendData) {
-      try {
-        tg.sendData(JSON.stringify(payload));
-      } catch (e) {
-        alertUser("Не получилось отправить: " + e.message);
+    // Every branch here is guarded so a click ALWAYS changes the status text —
+    // that's how we tell "handler didn't fire" apart from "it ran and failed".
+    try {
+      setStatus("Записываю…");
+      var payload = collect();
+      if (!payload) return;
+      if (!tg || !tg.sendData) {
+        setStatus("Открой эту страницу из кнопки меню бота в Telegram — вне Telegram данные никуда не уйдут.");
+        return;
       }
-    } else {
-      alertUser("Открой эту страницу из кнопки меню бота в Telegram.");
+      tg.sendData(JSON.stringify(payload));
+      setStatus("Отправлено.");
+    } catch (e) {
+      setStatus("Ошибка: " + (e && e.message ? e.message : e));
     }
   }
 
+  document.getElementById("submit-btn").addEventListener("click", submit);
+
   if (tg) {
-    tg.ready();
-    tg.expand();
-    tg.MainButton.setText("Записать");
-    tg.MainButton.enable();
-    tg.MainButton.show();
-    tg.MainButton.onClick(submit);
-    // Belt-and-suspenders: some older/desktop Telegram clients render the Web
-    // App without a working native MainButton, so also show a plain in-page
-    // button that does the same thing.
-    var fb = document.getElementById("fallback-submit");
-    fb.classList.remove("hidden");
-    fb.addEventListener("click", submit);
+    try { tg.ready(); } catch (e) {}
+    try { tg.expand(); } catch (e) {}
   } else {
-    document.getElementById("fallback-submit").classList.remove("hidden");
-    document.getElementById("fallback-submit").addEventListener("click", submit);
     setStatus("Открыто вне Telegram — данные не уйдут в Claude, только для просмотра формы.");
   }
 })();
