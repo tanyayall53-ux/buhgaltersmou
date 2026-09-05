@@ -29,9 +29,9 @@
     border: 1px solid var(--tg-theme-hint-color, #E2DACB); background: var(--tg-theme-secondary-bg-color, #FFFFFF);
     color: var(--tg-theme-text-color, #201C15); -webkit-appearance: none; appearance: none;
   }
-  .seg { display: flex; gap: 8px; }
+  .seg { display: flex; gap: 8px; flex-wrap: wrap; }
   .seg button {
-    flex: 1; font: inherit; font-size: 14px; font-weight: 600; padding: 11px 8px; border-radius: 10px;
+    flex: 1; min-width: 90px; font: inherit; font-size: 14px; font-weight: 600; padding: 11px 8px; border-radius: 10px;
     border: 1px solid var(--tg-theme-hint-color, #E2DACB); background: var(--tg-theme-secondary-bg-color, #FFFFFF);
     color: var(--tg-theme-text-color, #201C15); cursor: pointer;
   }
@@ -44,6 +44,11 @@
   .amt-row span { position: absolute; right: 13px; top: 50%; transform: translateY(-50%);
     color: var(--tg-theme-hint-color, #756D5C); }
   .status { text-align: center; font-size: 13.5px; color: var(--tg-theme-hint-color, #756D5C); margin-top: 10px; min-height: 1.2em; }
+  .fallback-btn {
+    display: block; width: 100%; margin-top: 8px; font: inherit; font-weight: 700; font-size: 15px;
+    padding: 13px; border-radius: 10px; border: none;
+    background: var(--tg-theme-button-color, #A9702B); color: var(--tg-theme-button-text-color, #fff); cursor: pointer;
+  }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -67,6 +72,11 @@
       <button type="button" data-v="pizzahat">Пицца Хат</button>
       <button type="button" data-v="chuanyu">Чуаньюй</button>
     </div>
+  </div>
+
+  <div class="field hidden" id="category-field">
+    <label>Категория расхода</label>
+    <div class="seg" id="category-seg"></div>
   </div>
 
   <div class="field hidden" id="employee-field">
@@ -93,6 +103,7 @@
   </div>
 
   <div class="status" id="status"></div>
+  <button type="button" class="fallback-btn hidden" id="fallback-submit">Записать</button>
 </div>
 
 <script>
@@ -108,7 +119,11 @@
       { id: "sonya_infl_cy", label: "Соня — Инфлюенс" }
     ]
   };
-  var state = { type: "income", project: "pizzahat" };
+  var EXPENSE_CATEGORIES = {
+    pizzahat: ["Ролики"],
+    chuanyu: ["Продакшн"]
+  };
+  var state = { type: "income", project: "pizzahat", category: "" };
 
   function paintSeg(containerId, key) {
     var buttons = document.querySelectorAll("#" + containerId + " button");
@@ -116,6 +131,23 @@
       b.classList.toggle("active", b.dataset.v === state[key]);
     });
   }
+
+  function refreshCategoryField() {
+    var wrap = document.getElementById("category-field");
+    var seg = document.getElementById("category-seg");
+    if (state.type !== "expense") { wrap.classList.add("hidden"); return; }
+    wrap.classList.remove("hidden");
+    var list = EXPENSE_CATEGORIES[state.project] || [];
+    if (list.indexOf(state.category) === -1) state.category = list[0] || "";
+    seg.innerHTML = list.map(function (c) {
+      return '<button type="button" data-v="' + c + '">' + c + "</button>";
+    }).join("");
+    seg.querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () { state.category = b.dataset.v; paintSeg("category-seg", "category"); });
+    });
+    paintSeg("category-seg", "category");
+  }
+
   function refreshEmployeeField() {
     var wrap = document.getElementById("employee-field");
     var sel = document.getElementById("employee");
@@ -124,32 +156,52 @@
     var list = SALARIES[state.project] || [];
     sel.innerHTML = list.map(function (s) { return '<option value="' + s.id + '">' + s.label + "</option>"; }).join("");
   }
+
   document.querySelectorAll("#type-seg button").forEach(function (b) {
-    b.addEventListener("click", function () { state.type = b.dataset.v; paintSeg("type-seg", "type"); refreshEmployeeField(); });
+    b.addEventListener("click", function () {
+      state.type = b.dataset.v; paintSeg("type-seg", "type");
+      refreshEmployeeField(); refreshCategoryField();
+    });
   });
   document.querySelectorAll("#project-seg button").forEach(function (b) {
-    b.addEventListener("click", function () { state.project = b.dataset.v; paintSeg("project-seg", "project"); refreshEmployeeField(); });
+    b.addEventListener("click", function () {
+      state.project = b.dataset.v; paintSeg("project-seg", "project");
+      refreshEmployeeField(); refreshCategoryField();
+    });
   });
   paintSeg("type-seg", "type");
   paintSeg("project-seg", "project");
   refreshEmployeeField();
+  refreshCategoryField();
 
   var now = new Date();
   document.getElementById("period").value = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
 
   function setStatus(msg) { document.getElementById("status").textContent = msg || ""; }
 
+  function alertUser(msg) {
+    if (tg && tg.showAlert) { tg.showAlert(msg); } else { window.alert(msg); }
+    setStatus(msg);
+  }
+
   function collect() {
-    var amount = Number(document.getElementById("amount").value);
-    if (!amount || amount <= 0) { setStatus("Укажи сумму больше нуля."); return null; }
+    var amountRaw = document.getElementById("amount").value;
+    var amount = Number(amountRaw);
+    if (!amountRaw || !amount || amount <= 0) {
+      alertUser("Укажи сумму больше нуля.");
+      return null;
+    }
+    var period = document.getElementById("period").value;
+    if (!period) { alertUser("Укажи период."); return null; }
     var payload = {
       type: state.type,
       project: state.project,
       amount: amount,
-      period: document.getElementById("period").value,
+      period: period,
       note: document.getElementById("note").value.trim()
     };
     if (state.type === "salary") payload.employeeId = document.getElementById("employee").value;
+    if (state.type === "expense") payload.category = state.category;
     return payload;
   }
 
@@ -157,9 +209,13 @@
     var payload = collect();
     if (!payload) return;
     if (tg && tg.sendData) {
-      tg.sendData(JSON.stringify(payload));
+      try {
+        tg.sendData(JSON.stringify(payload));
+      } catch (e) {
+        alertUser("Не получилось отправить: " + e.message);
+      }
     } else {
-      setStatus("Открой эту страницу из кнопки меню бота в Telegram.");
+      alertUser("Открой эту страницу из кнопки меню бота в Telegram.");
     }
   }
 
@@ -167,10 +223,19 @@
     tg.ready();
     tg.expand();
     tg.MainButton.setText("Записать");
+    tg.MainButton.enable();
     tg.MainButton.show();
     tg.MainButton.onClick(submit);
+    // Belt-and-suspenders: some older/desktop Telegram clients render the Web
+    // App without a working native MainButton, so also show a plain in-page
+    // button that does the same thing.
+    var fb = document.getElementById("fallback-submit");
+    fb.classList.remove("hidden");
+    fb.addEventListener("click", submit);
   } else {
-    setStatus("Открой эту страницу из кнопки меню бота в Telegram.");
+    document.getElementById("fallback-submit").classList.remove("hidden");
+    document.getElementById("fallback-submit").addEventListener("click", submit);
+    setStatus("Открыто вне Telegram — данные не уйдут в Claude, только для просмотра формы.");
   }
 })();
 </script>
