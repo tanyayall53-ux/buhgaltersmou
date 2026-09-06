@@ -63,6 +63,17 @@
   }
   .gen b { color: var(--ink); font-weight: 600; font-family: "IBM Plex Mono", ui-monospace, monospace; }
 
+  .account {
+    background: var(--surface); border: 1px solid var(--accent); border-radius: 16px;
+    box-shadow: var(--shadow); padding: 16px 18px 14px; margin-bottom: 16px;
+  }
+  .account .stitle { margin-bottom: 10px; }
+  .account .big { display: flex; justify-content: space-between; align-items: baseline;
+    border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; }
+  .account .big .label { font-weight: 600; font-size: 14.5px; }
+  .account .big .val { font-size: 22px; font-weight: 600;
+    font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
   /* month switcher */
   .tabs { display: flex; gap: 7px; overflow-x: auto; padding: 2px 14px 14px;
     -webkit-overflow-scrolling: touch; scrollbar-width: none; }
@@ -96,6 +107,9 @@
   .row.total { border-top: 1px solid var(--line); border-bottom: none; margin-top: 6px; padding-top: 11px; }
   .row.total .label { color: var(--ink); font-weight: 600; font-size: 14.5px; }
   .row.total .val { font-size: 20px; font-weight: 600; }
+  .row.sub { padding: 3px 0 3px 12px; border-bottom: none; }
+  .row.sub .label { font-size: 12.5px; color: var(--ink-faint); }
+  .row.sub .val { font-size: 13px; }
   .pos { color: var(--pos); }
   .neg { color: var(--neg); }
 
@@ -171,9 +185,13 @@
   function projectCard(p) {
     var salaries = (p.emp || []).map(function (e) {
       var cls = e.p >= e.a ? "paid" : (e.p > 0 ? "part" : "due");
-      var txt = e.p >= e.a ? "оплачено" : (e.p > 0 ? "частично" : "не оплачено");
+      // Spell out what actually went out and when — this line is what stops a
+      // salary from being paid a second time.
+      var txt = e.p >= e.a
+        ? "выплачено " + (e.d ? e.d.slice(8) + "." + e.d.slice(5, 7) : "")
+        : (e.p > 0 ? "выплачено " + money(e.p) + " из " + money(e.a) : "не выплачено");
       return '<div class="semp"><span>' + esc(e.n) + ' <small>· ' + money(e.a) +
-        "</small></span><span class=\"pill " + cls + '">' + txt + "</span></div>";
+        "</small></span><span class=\"pill " + cls + '">' + esc(txt) + "</span></div>";
     }).join("");
 
     var ops = (p.tx || []).length
@@ -195,9 +213,30 @@
       '<div class="row"><span class="label">Чисто после налога</span><span class="val num">' + money(p.net) + "</span></div>" +
       '<div class="row"><span class="label">' + esc(p.expL) + '</span><span class="val num neg">' + (p.exp ? money(-p.exp) : "—") + "</span></div>" +
       '<div class="row"><span class="label">Зарплаты выплачено</span><span class="val num neg">' + (p.sal ? money(-p.sal) : "—") + "</span></div>" +
-      '<div class="row total"><span class="label">Твоя прибыль</span><span class="val num ' + (p.prof >= 0 ? "pos" : "neg") + '">' + money(p.prof) + "</span></div>" +
+      '<div class="row"><span class="label">Зарплаты за период</span><span class="val num neg">' + (p.plan ? money(-p.plan) : "—") + "</span></div>" +
+      (p.prepaid ? '<div class="row sub"><span class="label">↳ оплачено авансом раньше</span><span class="val num pos">+' + money(p.prepaid) + "</span></div>" : "") +
+      (p.owed ? '<div class="row sub"><span class="label">↳ осталось выплатить</span><span class="val num neg">' + money(-p.owed) + "</span></div>" : "") +
+      '<div class="row total"><span class="label">Тебе на карту</span><span class="val num ' + (p.take >= 0 ? "pos" : "neg") + '">' + money(p.take) + "</span></div>" +
+      '<div class="row"><span class="label">прибыль по кассе за период</span><span class="val num ' + (p.prof >= 0 ? "pos" : "neg") + '">' + money(p.prof) + "</span></div>" +
       '<div class="sub-block"><div class="stitle">Зарплатный фонд</div>' + salaries + "</div>" +
       '<div class="sub-block"><div class="stitle">Операции за период</div>' + ops + "</div>" +
+      "</div>";
+  }
+
+  function accountBlock(a) {
+    if (!a) return "";
+    var enough = a.free >= 0;
+    return '<div class="account">' +
+      '<div class="stitle">Счёт ИП · за всё время</div>' +
+      '<div class="row"><span class="label">Поступило от клиентов</span><span class="val num">' + money(a.inc) + "</span></div>" +
+      '<div class="row"><span class="label">Выплачено (зарплаты, расходы)</span><span class="val num neg">' + (a.paid ? money(-a.paid) : "—") + "</span></div>" +
+      '<div class="row"><span class="label">Снято себе на карту</span><span class="val num neg">' + (a.out ? money(-a.out) : "—") + "</span></div>" +
+      '<div class="row"><span class="label"><b>Сейчас на счету</b></span><span class="val num ' + (a.bal >= 0 ? "" : "neg") + '">' + money(a.bal) + "</span></div>" +
+      '<div class="row sub"><span class="label">↳ отложить на налог</span><span class="val num neg">' + (a.tax ? money(-a.tax) : "—") + "</span></div>" +
+      '<div class="row sub"><span class="label">↳ ещё выплатить команде</span><span class="val num neg">' + (a.owed ? money(-a.owed) : "—") + "</span></div>" +
+      '<div class="big"><span class="label">' + (enough ? "Можно снять себе" : "Не хватает до обязательств") +
+      '</span><span class="val ' + (enough ? "pos" : "neg") + '">' + money(Math.abs(a.free)) + "</span></div>" +
+      (enough ? "" : '<div class="period-note" style="margin:8px 0 0">Обязательства перед командой больше, чем пришло денег — снимать пока нечего.</div>') +
       "</div>";
   }
 
@@ -214,7 +253,8 @@
 
     root.innerHTML =
       '<div class="pad"><h1>Гроссбух SMM</h1>' +
-      '<div class="gen">Данные актуальны на <b>' + esc(d.gen) + "</b></div></div>" +
+      '<div class="gen">Данные актуальны на <b>' + esc(d.gen) + "</b></div>" +
+      accountBlock(d.acc) + "</div>" +
       '<div class="tabs">' + tabs + "</div>" +
       '<div class="pad"><div class="period-note">Период <b>' + esc(sel.label) +
       "</b> · с 10 " + esc(sel.short) + " по 10 число следующего месяца" +

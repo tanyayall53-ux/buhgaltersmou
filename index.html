@@ -98,10 +98,11 @@
         <button type="button" data-v="income">Доход</button>
         <button type="button" data-v="expense">Расход</button>
         <button type="button" data-v="salary">Зарплата</button>
+        <button type="button" data-v="withdrawal">Вывод себе</button>
       </div>
     </div>
 
-    <div class="field">
+    <div class="field" id="project-field">
       <label>Проект</label>
       <div class="seg" id="project-seg">
         <button type="button" data-v="pizzahat">Пицца Хат</button>
@@ -120,7 +121,7 @@
     </div>
 
     <div class="field">
-      <label for="amount">Сумма</label>
+      <label for="amount" id="amount-label">Сумма</label>
       <div class="amt-row">
         <input id="amount" type="number" inputmode="numeric" min="0" step="1" placeholder="0">
         <span>₽</span>
@@ -184,6 +185,18 @@
     paintSeg("category-seg", "category");
   }
 
+  function refreshProjectField() {
+    // A withdrawal moves money that is already hers off the shared ИП account —
+    // it belongs to no single project.
+    var wrap = document.getElementById("project-field");
+    var isWithdrawal = state.type === "withdrawal";
+    wrap.classList.toggle("hidden", isWithdrawal);
+    document.getElementById("amount-label").textContent =
+      isWithdrawal ? "Сколько сняла себе" : "Сумма";
+    document.getElementById("note").placeholder =
+      isWithdrawal ? "например: перевод на карту" : "например: транш 1";
+  }
+
   function refreshEmployeeField() {
     var wrap = document.getElementById("employee-field");
     var sel = document.getElementById("employee");
@@ -196,19 +209,20 @@
   document.querySelectorAll("#type-seg button").forEach(function (b) {
     b.addEventListener("click", function () {
       state.type = b.dataset.v; paintSeg("type-seg", "type");
-      refreshEmployeeField(); refreshCategoryField();
+      refreshEmployeeField(); refreshCategoryField(); refreshProjectField();
     });
   });
   document.querySelectorAll("#project-seg button").forEach(function (b) {
     b.addEventListener("click", function () {
       state.project = b.dataset.v; paintSeg("project-seg", "project");
-      refreshEmployeeField(); refreshCategoryField();
+      refreshEmployeeField(); refreshCategoryField(); refreshProjectField();
     });
   });
   paintSeg("type-seg", "type");
   paintSeg("project-seg", "project");
   refreshEmployeeField();
   refreshCategoryField();
+  refreshProjectField();
 
   // The accounting month closes on the 10th: before that, an operation still
   // belongs to the previous month's period.
@@ -229,7 +243,7 @@
     if (!period) { setStatus("Укажи период."); return null; }
     var payload = {
       type: state.type,
-      project: state.project,
+      project: state.type === "withdrawal" ? "" : state.project,
       amount: amount,
       period: period,
       note: document.getElementById("note").value.trim()
