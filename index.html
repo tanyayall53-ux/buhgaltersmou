@@ -210,7 +210,10 @@
   refreshEmployeeField();
   refreshCategoryField();
 
+  // The accounting month closes on the 10th: before that, an operation still
+  // belongs to the previous month's period.
   var now = new Date();
+  if (now.getDate() < 10) now.setMonth(now.getMonth() - 1);
   document.getElementById("period").value = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
 
   function setStatus(msg) { document.getElementById("status").textContent = msg || ""; }
