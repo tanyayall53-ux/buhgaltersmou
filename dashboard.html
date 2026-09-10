@@ -310,7 +310,8 @@
       root.innerHTML = '<div class="empty">Открой сводку кнопкой «Гроссбух» в боте —<br>там ссылка со свежими цифрами.</div>';
       return;
     }
-    render(d, d.cur);
+    // A "previous period" link opens straight on that month's tab.
+    render(d, param("m") || d.cur);
   }).catch(function (e) {
     root.innerHTML = '<div class="empty">Не получилось прочитать сводку.<br>' + esc(e.message) + "</div>";
   });
