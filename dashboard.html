@@ -63,6 +63,13 @@
   }
   .gen b { color: var(--ink); font-weight: 600; font-family: "IBM Plex Mono", ui-monospace, monospace; }
 
+  .stale {
+    background: var(--neg-bg); color: var(--neg); border: 1px solid var(--neg);
+    border-radius: 12px; padding: 11px 14px; margin-bottom: 14px;
+    font-size: 13px; line-height: 1.45;
+  }
+  .stale b { font-weight: 700; }
+
   .account {
     background: var(--surface); border: 1px solid var(--accent); border-radius: 16px;
     box-shadow: var(--shadow); padding: 16px 18px 14px; margin-bottom: 16px;
@@ -110,6 +117,9 @@
   .row.sub { padding: 3px 0 3px 12px; border-bottom: none; }
   .row.sub .label { font-size: 12.5px; color: var(--ink-faint); }
   .row.sub .val { font-size: 13px; }
+  .row.sub2 { padding: 2px 0 2px 26px; border-bottom: none; }
+  .row.sub2 .label { font-size: 12px; color: var(--ink-faint); }
+  .row.sub2 .val { font-size: 12px; }
   .pos { color: var(--pos); }
   .neg { color: var(--neg); }
 
@@ -191,6 +201,7 @@
         ? "выплачено " + (e.d ? e.d.slice(8) + "." + e.d.slice(5, 7) : "")
         : (e.p > 0 ? "выплачено " + money(e.p) + " из " + money(e.a) : "не выплачено");
       return '<div class="semp"><span>' + esc(e.n) + ' <small>· ' + money(e.a) +
+        (e.note ? " · " + esc(e.note) : "") +
         "</small></span><span class=\"pill " + cls + '">' + esc(txt) + "</span></div>";
     }).join("");
 
@@ -223,6 +234,18 @@
       "</div>";
   }
 
+  function staleWarning(d) {
+    // Telegram caches the menu button's URL, so this page can be opened with an old
+    // snapshot. Money decisions must never be made on stale numbers silently.
+    if (!d.ts) return "";
+    var ageMin = Math.round((Date.now() / 1000 - d.ts) / 60);
+    if (ageMin < 20) return "";
+    var when = ageMin < 120 ? ageMin + " мин назад"
+                            : Math.round(ageMin / 60) + " ч назад";
+    return '<div class="stale">⚠️ Цифры собраны ' + when +
+      " и могли устареть.<br>Напиши в чат «<b>сводка</b>» — придёт свежая ссылка.</div>";
+  }
+
   function accountBlock(a) {
     if (!a) return "";
     var enough = a.free >= 0;
@@ -233,10 +256,19 @@
       '<div class="row"><span class="label">Снято себе на карту</span><span class="val num neg">' + (a.out ? money(-a.out) : "—") + "</span></div>" +
       '<div class="row"><span class="label"><b>Сейчас на счету</b></span><span class="val num ' + (a.bal >= 0 ? "" : "neg") + '">' + money(a.bal) + "</span></div>" +
       '<div class="row sub"><span class="label">↳ отложить на налог</span><span class="val num neg">' + (a.tax ? money(-a.tax) : "—") + "</span></div>" +
-      '<div class="row sub"><span class="label">↳ ещё выплатить команде</span><span class="val num neg">' + (a.owed ? money(-a.owed) : "—") + "</span></div>" +
+      '<div class="row sub"><span class="label">↳ выплатить команде за закрытые периоды</span><span class="val num neg">' + (a.owed ? money(-a.owed) : "—") + "</span></div>" +
+      (a.due || []).map(function (r) {
+        return '<div class="row sub2"><span class="label">' + esc(r.m) + " · " + esc(r.k) +
+          '</span><span class="val num neg">' + money(-r.a) + "</span></div>";
+      }).join("") +
       '<div class="big"><span class="label">' + (enough ? "Можно снять себе" : "Не хватает до обязательств") +
       '</span><span class="val ' + (enough ? "pos" : "neg") + '">' + money(Math.abs(a.free)) + "</span></div>" +
-      (enough ? "" : '<div class="period-note" style="margin:8px 0 0">Обязательства перед командой больше, чем пришло денег — снимать пока нечего.</div>') +
+      (enough ? "" : '<div class="period-note" style="margin:8px 0 0">Обязательства за закрытые периоды больше, чем есть на счету.</div>') +
+      (a.nextSum ? '<div class="sub-block"><div class="stitle">Впереди · оплатится доходом своего периода</div>' +
+        (a.next || []).map(function (r) {
+          return '<div class="row sub"><span class="label">' + esc(r.m) + " · " + esc(r.k) +
+            '</span><span class="val num">' + money(r.a) + "</span></div>";
+        }).join("") + "</div>" : "") +
       "</div>";
   }
 
@@ -254,7 +286,7 @@
     root.innerHTML =
       '<div class="pad"><h1>Гроссбух SMM</h1>' +
       '<div class="gen">Данные актуальны на <b>' + esc(d.gen) + "</b></div>" +
-      accountBlock(d.acc) + "</div>" +
+      staleWarning(d) + accountBlock(d.acc) + "</div>" +
       '<div class="tabs">' + tabs + "</div>" +
       '<div class="pad"><div class="period-note">Период <b>' + esc(sel.label) +
       "</b> · с 10 " + esc(sel.short) + " по 10 число следующего месяца" +
