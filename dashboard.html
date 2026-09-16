@@ -74,7 +74,8 @@
     background: var(--surface); border: 1px solid var(--accent); border-radius: 16px;
     box-shadow: var(--shadow); padding: 16px 18px 14px; margin-bottom: 16px;
   }
-  .account .stitle { margin-bottom: 10px; }
+  .account .stitle { margin-bottom: 4px; }
+  .acc-hint { font-size: 11.5px; color: var(--ink-faint); line-height: 1.4; margin-bottom: 12px; }
   .account .big { display: flex; justify-content: space-between; align-items: baseline;
     border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; }
   .account .big .label { font-weight: 600; font-size: 14.5px; }
@@ -117,6 +118,8 @@
   .row.sub { padding: 3px 0 3px 12px; border-bottom: none; }
   .row.sub .label { font-size: 12.5px; color: var(--ink-faint); }
   .row.sub .val { font-size: 13px; }
+  .plan-box { background: var(--surface-2); border-radius: 10px; padding: 6px 12px; margin-bottom: 8px; }
+  .plan-box .row { border-bottom: none; }
   .row.sub2 { padding: 2px 0 2px 26px; border-bottom: none; }
   .row.sub2 .label { font-size: 12px; color: var(--ink-faint); }
   .row.sub2 .val { font-size: 12px; }
@@ -219,7 +222,12 @@
     return '<div class="card">' +
       '<h2><span class="stripe" style="background:' + p.color + '"></span>' + esc(p.k) + "</h2>" +
       (p.cy ? '<div class="cycle">' + esc(p.cy) + "</div>" : '<div style="height:10px"></div>') +
-      '<div class="row"><span class="label">Доход</span><span class="val num">' + money(p.inc) + "</span></div>" +
+      (p.planInc ? '<div class="plan-box">' +
+        '<div class="row"><span class="label">План: счёт клиенту</span><span class="val num">' + money(p.planInc) + "</span></div>" +
+        '<div class="row sub"><span class="label">↳ налог 7%</span><span class="val num neg">' + money(-p.planTax) + "</span></div>" +
+        '<div class="row sub"><span class="label">↳ тебе по плану</span><span class="val num pos">' + money(p.planTake) + "</span></div>" +
+        "</div>" : "") +
+      '<div class="row"><span class="label">' + (p.planInc ? "Поступило по факту" : "Доход") + '</span><span class="val num">' + money(p.inc) + "</span></div>" +
       '<div class="row"><span class="label">Налог 7%</span><span class="val num neg">' + (p.tax ? money(-p.tax) : "—") + "</span></div>" +
       '<div class="row"><span class="label">Чисто после налога</span><span class="val num">' + money(p.net) + "</span></div>" +
       '<div class="row"><span class="label">' + esc(p.expL) + '</span><span class="val num neg">' + (p.exp ? money(-p.exp) : "—") + "</span></div>" +
@@ -250,7 +258,8 @@
     if (!a) return "";
     var enough = a.free >= 0;
     return '<div class="account">' +
-      '<div class="stitle">Счёт ИП · за всё время</div>' +
+      '<div class="stitle">Счёт ИП · общий остаток</div>' +
+      '<div class="acc-hint">Считается по всем месяцам сразу и не меняется при переключении вкладок. Цифры за выбранный месяц — ниже.</div>' +
       '<div class="row"><span class="label">Поступило от клиентов</span><span class="val num">' + money(a.inc) + "</span></div>" +
       '<div class="row"><span class="label">Выплачено (зарплаты, расходы)</span><span class="val num neg">' + (a.paid ? money(-a.paid) : "—") + "</span></div>" +
       '<div class="row"><span class="label">Снято себе на карту</span><span class="val num neg">' + (a.out ? money(-a.out) : "—") + "</span></div>" +
@@ -286,7 +295,8 @@
     root.innerHTML =
       '<div class="pad"><h1>Гроссбух SMM</h1>' +
       '<div class="gen">Данные актуальны на <b>' + esc(d.gen) + "</b></div>" +
-      staleWarning(d) + accountBlock(d.acc) + "</div>" +
+      staleWarning(d) + accountBlock(d.acc) +
+      '<div class="stitle" style="margin-bottom:10px">Выбери месяц</div></div>' +
       '<div class="tabs">' + tabs + "</div>" +
       '<div class="pad"><div class="period-note">Период <b>' + esc(sel.label) +
       "</b> · с 10 " + esc(sel.short) + " по 10 число следующего месяца" +
