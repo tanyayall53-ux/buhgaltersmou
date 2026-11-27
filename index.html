@@ -99,6 +99,7 @@
         <button type="button" data-v="expense">Расход</button>
         <button type="button" data-v="salary">Зарплата</button>
         <button type="button" data-v="withdrawal">Вывод себе</button>
+        <button type="button" data-v="taxpaid">Налог уплачен</button>
       </div>
     </div>
 
@@ -109,6 +110,8 @@
         <button type="button" data-v="chuanyu">Чуаньюй</button>
         <button type="button" data-v="pirogovaya">Пироговая</button>
         <button type="button" data-v="krasnodar">Краснодар</button>
+        <button type="button" data-v="stroiteli">Строители</button>
+        <button type="button" data-v="sushiloss">Суши Лось</button>
       </div>
     </div>
 
@@ -159,15 +162,24 @@
     ],
     pirogovaya: [],
     krasnodar: [
-      { id: "aida_video_krd", label: "Аида — Ролики" },
+      { id: "aida_video_krd", label: "Аида — Продакшн" },
       { id: "sonya_infl_krd", label: "Соня — Инфлюенс-маркетинг" }
+    ],
+    stroiteli: [
+      { id: "aida_smm_str", label: "Аида — ЗП" },
+      { id: "sasha_prod_str", label: "Саша — Продакшн" }
+    ],
+    sushiloss: [
+      { id: "yana_smm_sl", label: "Яна — СММ" }
     ]
   };
   var EXPENSE_CATEGORIES = {
     pizzahat: ["Ролики"],
     chuanyu: ["Продакшн"],
     pirogovaya: ["Расходы"],
-    krasnodar: ["Расходы"]
+    krasnodar: ["Расходы"],
+    stroiteli: ["Продакшн"],
+    sushiloss: ["Продакшн"]
   };
   var state = { type: "income", project: "pizzahat", category: "" };
 
@@ -198,10 +210,10 @@
     // A withdrawal moves money that is already hers off the shared ИП account —
     // it belongs to no single project.
     var wrap = document.getElementById("project-field");
-    var isWithdrawal = state.type === "withdrawal";
+    var isWithdrawal = state.type === "withdrawal" || state.type === "taxpaid";
     wrap.classList.toggle("hidden", isWithdrawal);
     document.getElementById("amount-label").textContent =
-      isWithdrawal ? "Сколько сняла себе" : "Сумма";
+      state.type === "taxpaid" ? "Сумма налога" : (isWithdrawal ? "Сколько сняла себе" : "Сумма");
     document.getElementById("note").placeholder =
       isWithdrawal ? "например: перевод на карту" : "например: транш 1";
   }
@@ -252,7 +264,7 @@
     if (!period) { setStatus("Укажи период."); return null; }
     var payload = {
       type: state.type,
-      project: state.type === "withdrawal" ? "" : state.project,
+      project: (state.type === "withdrawal" || state.type === "taxpaid") ? "" : state.project,
       amount: amount,
       period: period,
       note: document.getElementById("note").value.trim()

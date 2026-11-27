@@ -195,6 +195,20 @@
     return null;
   }
 
+  function periodTotals(t) {
+    if (!t) return "";
+    return '<div class="card">' +
+      '<div class="stitle">Итоги периода</div>' +
+      '<div class="row"><span class="label">Поступило всего</span><span class="val num">' + money(t.incSum || 0) + "</span></div>" +
+      '<div class="row"><span class="label">Налог 7% за период</span><span class="val num neg">' + (t.tax ? money(-t.tax) : "—") + "</span></div>" +
+      '<div class="row total"><span class="label">Заработано лично Татьяной</span><span class="val num ' + (t.earned >= 0 ? "pos" : "neg") + '">' + money(t.earned) + "</span></div>" +
+      '<div class="row"><span class="label">Зарплатный фонд</span><span class="val num">' + money(t.fund) + "</span></div>" +
+      '<div class="row sub"><span class="label">↳ выплачено команде</span><span class="val num">' + (t.paid ? money(t.paid) : "—") + "</span></div>" +
+      '<div class="row sub"><span class="label">↳ осталось выплатить</span><span class="val num ' + (t.fundLeft ? "neg" : "pos") + '">' + money(t.fundLeft) + "</span></div>" +
+      '<div class="row"><span class="label">Выведено себе</span><span class="val num">' + (t.took ? money(t.took) : "—") + "</span></div>" +
+      "</div>";
+  }
+
   function projectCard(p) {
     var salaries = (p.emp || []).map(function (e) {
       var cls = e.p >= e.a ? "paid" : (e.p > 0 ? "part" : "due");
@@ -270,9 +284,6 @@
         return '<div class="row sub2"><span class="label">' + esc(r.m) + " · " + esc(r.k) +
           '</span><span class="val num neg">' + money(-r.a) + "</span></div>";
       }).join("") +
-      '<div class="big"><span class="label">' + (enough ? "Можно снять себе" : "Не хватает до обязательств") +
-      '</span><span class="val ' + (enough ? "pos" : "neg") + '">' + money(Math.abs(a.free)) + "</span></div>" +
-      (enough ? "" : '<div class="period-note" style="margin:8px 0 0">Обязательства за закрытые периоды больше, чем есть на счету.</div>') +
       (a.nextSum ? '<div class="sub-block"><div class="stitle">Впереди · оплатится доходом своего периода</div>' +
         (a.next || []).map(function (r) {
           return '<div class="row sub"><span class="label">' + esc(r.m) + " · " + esc(r.k) +
@@ -301,6 +312,7 @@
       '<div class="pad"><div class="period-note">Период <b>' + esc(sel.label) +
       "</b> · с 10 " + esc(sel.short) + " по 10 число следующего месяца" +
       (sel.key === d.cur ? " · <span class=\"pos\">идёт сейчас</span>" : "") + "</div>" +
+      periodTotals(sel.tot) +
       (sel.p || []).map(projectCard).join("") + "</div>";
 
     Array.prototype.forEach.call(root.querySelectorAll(".tab"), function (b) {
